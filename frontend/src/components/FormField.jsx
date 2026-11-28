@@ -1,10 +1,33 @@
+import { useState } from 'react'
+import { Icon } from './Icon'
+
 // A reusable label + input + error message. The values it receives from its parent are "props".
-export function FormField({ label, name, error, ...inputProps }) {
+// A password box also gets an "eye" button that shows or hides what was typed.
+export function FormField({ label, name, error, type, ...inputProps }) {
+  const [revealed, setRevealed] = useState(false) // a password always starts hidden
+  const isPassword = type === 'password'
+
+  const input = (
+    // {...inputProps} passes value, onChange... straight to the input
+    <input id={name} name={name} type={isPassword && revealed ? 'text' : type}
+      aria-invalid={Boolean(error)} {...inputProps}
+      // while visible it is a text box: stop the browser from spell-checking or capitalising the password
+      {...(isPassword && { spellCheck: false, autoCapitalize: 'none', autoCorrect: 'off' })} />
+  )
+
   return (
     <div className="field">
       <label htmlFor={name}>{label}</label>
-      {/* {...inputProps} passes type, value, onChange... straight to the input */}
-      <input id={name} name={name} aria-invalid={Boolean(error)} {...inputProps} />
+      {isPassword ? (
+        <div className="password-box">
+          {input}
+          {/* type="button": without it, a button inside a form would SUBMIT the form */}
+          <button type="button" className="reveal" onClick={() => setRevealed((value) => !value)}
+            aria-label={`${revealed ? 'Hide' : 'Show'} ${label.toLowerCase()}`}>
+            <Icon name={revealed ? 'eyeOff' : 'eye'} />
+          </button>
+        </div>
+      ) : input}
       {error && <p className="field-error">{error}</p>}
     </div>
   )

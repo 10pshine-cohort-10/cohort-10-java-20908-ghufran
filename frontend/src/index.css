@@ -120,6 +120,27 @@ h1 { font-size: 1.7rem; margin: 0 0 4px; letter-spacing: -0.02em; }
 }
 
 .field input { width: 100%; padding: 10px 12px; }
+
+/* the eye button sits inside the right end of a password box */
+.password-box { position: relative; }
+.password-box input { padding-right: 46px; }
+.password-box input::-ms-reveal { display: none; } /* Edge draws its own eye, we show only ours */
+.reveal {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  opacity: 0.65;
+  cursor: pointer;
+}
+.reveal:hover, .reveal:focus-visible { opacity: 1; }
 .field input[aria-invalid='true'], .row input[aria-invalid='true'] { border-color: var(--danger); }
 .field-error { margin: 4px 0; color: var(--danger); font-size: 0.85rem; }
 .alert { background: var(--danger-bg); color: var(--danger); border-radius: 10px; padding: 9px 12px; margin: 0 0 12px; }

@@ -39,6 +39,15 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
+  // after a password change the server sends a new token; without it the next request would log us out
+  const renewSession = useCallback((data) => {
+    if (!session.save(data.token, data.user)) {
+      logout()
+      return
+    }
+    setUser(data.user)
+  }, [logout])
+
   // useEffect: code that connects React to the outside world, here a browser event.
   // The returned function is the clean-up: it removes the listener when no longer needed.
   useEffect(() => {
@@ -47,7 +56,7 @@ export function AuthProvider({ children }) {
   }, [logout])
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout }}>
+    <AuthContext.Provider value={{ user, login, register, logout, renewSession }}>
       {children}
     </AuthContext.Provider>
   )

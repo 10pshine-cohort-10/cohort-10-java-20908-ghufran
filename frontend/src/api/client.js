@@ -22,7 +22,11 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const isAuthCall = error.config?.url?.startsWith('/auth/')
-    if (error.response?.status === 401 && !isAuthCall) {
+    // an answer to a request sent with an earlier token (before a new login or a password change)
+    // says nothing about the session we have now
+    const token = session.getToken()
+    const sentWithCurrentToken = Boolean(token) && error.config?.headers?.Authorization === `Bearer ${token}`
+    if (error.response?.status === 401 && !isAuthCall && sentWithCurrentToken) {
       window.dispatchEvent(new Event('auth:expired'))
     }
     return Promise.reject(error)

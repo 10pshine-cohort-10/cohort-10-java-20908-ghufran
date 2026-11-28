@@ -11,7 +11,7 @@ public record RegisterRequest(
         String name,
 
         @Size(max = 255, message = "Email must be at most 255 characters")
-        @Pattern(regexp = "^$|^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$",
+        @Pattern(regexp = "^$|^[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}$",
                 message = "Email format is invalid (example: name@example.com)")
         String email,
 

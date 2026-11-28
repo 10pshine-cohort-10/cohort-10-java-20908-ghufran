@@ -318,7 +318,13 @@ fi
 
 verbose "Found extracted Maven distribution directory: $actualDistributionDir"
 printf %s\\n "$distributionUrl" >"$TMP_DOWNLOAD_DIR/$actualDistributionDir/mvnw.url"
-mv -- "$TMP_DOWNLOAD_DIR/$actualDistributionDir" "$MAVEN_HOME" || [ -d "$MAVEN_HOME" ] || die "fail to move MAVEN_HOME"
+# local change: first copy next to the final place, then rename. Moving from another disk copies file by
+# file, and a second mvnw started meanwhile could use the half-copied folder
+stagingDir="$MAVEN_HOME.partial.$$"
+mv -- "$TMP_DOWNLOAD_DIR/$actualDistributionDir" "$stagingDir" || die "fail to move MAVEN_HOME"
+if [ ! -d "$MAVEN_HOME" ]; then
+  mv -- "$stagingDir" "$MAVEN_HOME" || [ -d "$MAVEN_HOME" ] || die "fail to move MAVEN_HOME"
+fi
 
 clean || :
 exec_maven "$@"

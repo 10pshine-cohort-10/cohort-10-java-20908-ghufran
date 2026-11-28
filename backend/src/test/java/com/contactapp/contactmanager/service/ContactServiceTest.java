@@ -131,7 +131,7 @@ class ContactServiceTest {
         Contact existing = contact("Old");
         existing.addEmail(new Email("old@test.com", "home"));
         existing.addPhone(new Phone("03110000000", "work"));
-        when(contactRepository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(existing));
+        when(contactRepository.findForUpdate(5L, 1L)).thenReturn(Optional.of(existing));
 
         ContactResponse response = contactService.update(1L, 5L, request());
 
@@ -145,7 +145,7 @@ class ContactServiceTest {
     @Test
     void deleteIsASoftDelete() {
         Contact existing = contact("Ali");
-        when(contactRepository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(existing));
+        when(contactRepository.findForUpdate(5L, 1L)).thenReturn(Optional.of(existing));
 
         contactService.delete(1L, 5L);
 
@@ -164,7 +164,7 @@ class ContactServiceTest {
     void restoreWorksWithin30Days() {
         Contact deleted = contact("Ali");
         deleted.setDeletedAt(LocalDateTime.now().minusDays(29));
-        when(contactRepository.findForRestore(5L, 1L)).thenReturn(Optional.of(deleted));
+        when(contactRepository.findForUpdate(5L, 1L)).thenReturn(Optional.of(deleted));
 
         ContactResponse response = contactService.restore(1L, 5L);
 
@@ -175,7 +175,7 @@ class ContactServiceTest {
     void restoreFailsAfter30Days() {
         Contact deleted = contact("Ali");
         deleted.setDeletedAt(LocalDateTime.now().minusDays(31));
-        when(contactRepository.findForRestore(5L, 1L)).thenReturn(Optional.of(deleted));
+        when(contactRepository.findForUpdate(5L, 1L)).thenReturn(Optional.of(deleted));
 
         assertThatThrownBy(() -> contactService.restore(1L, 5L))
                 .isInstanceOf(ResourceNotFoundException.class)
@@ -184,7 +184,7 @@ class ContactServiceTest {
 
     @Test
     void restoreFailsWhenContactIsNotInTrash() {
-        when(contactRepository.findForRestore(5L, 1L)).thenReturn(Optional.of(contact("Ali")));
+        when(contactRepository.findForUpdate(5L, 1L)).thenReturn(Optional.of(contact("Ali")));
 
         assertThatThrownBy(() -> contactService.restore(1L, 5L))
                 .isInstanceOf(ResourceNotFoundException.class);

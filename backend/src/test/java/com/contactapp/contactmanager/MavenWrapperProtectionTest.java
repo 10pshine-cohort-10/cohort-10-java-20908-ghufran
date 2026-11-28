@@ -28,6 +28,8 @@ class MavenWrapperProtectionTest {
                 // only for the host and port of the download address
                 "!\"https\".equalsIgnoreCase( asking.getProtocol() )",
                 "!origin.getHost().equalsIgnoreCase( asking.getHost() ) || port( origin ) != port( asking )",
+                // the installed Maven appears in one step, never half copied
+                "stagingDir=\"$MAVEN_HOME.partial.$$\"",
                 // the checksum is for the .zip file, so unzip is required
                 "die \"unzip is needed to verify and install Maven");
     }
@@ -45,6 +47,7 @@ class MavenWrapperProtectionTest {
                         "$webclient.Credentials = $credentials",
                         // folders with ' in the name work, and a failed download stops the script
                         "Get-Content -Raw -LiteralPath $env:__MVNW_SCRIPT_PATH",
+                        "Get-Content -Raw -LiteralPath \"$scriptDir/.mvn/wrapper/maven-wrapper.properties\"",
                         "break # local change")
                 // the generated version offers the password to ANY host
                 .doesNotContain("$webclient.Credentials = New-Object System.Net.NetworkCredential");

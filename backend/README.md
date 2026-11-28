@@ -19,6 +19,9 @@ Spring Boot REST API (Java 21, MySQL 8).
 
    In PowerShell `<` does not work; use `Get-Content db\schema.sql | mysql -u root -p`.
 
+If the database was created before the `token_version` column existed, upgrade it once (instead of step 2):
+run `db/upgrade-001-token-version.sql` against `contact_db`.
+
 ## Environment variables
 
 Secrets are never stored in the repository.
@@ -73,3 +76,9 @@ The downloaded Maven distribution is verified with `distributionSha256Sum`
 
 `MVNW_REPOURL`, `MVNW_USERNAME` and `MVNW_PASSWORD` are only for private Maven mirrors. This project does
 not need any of them.
+
+## SQL Server instead of MySQL
+
+Create the tables with `db/schema-sqlserver.sql`, set `DB_PASSWORD` (and `DB_USERNAME` if it is not
+`contact_user`), then set `SPRING_PROFILES_ACTIVE=sqlserver` before starting. This path has not been tested
+against a running SQL Server.

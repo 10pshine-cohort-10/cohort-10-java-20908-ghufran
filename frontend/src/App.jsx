@@ -4,6 +4,8 @@ import { Layout } from './components/Layout'
 import { ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards'
 import { AuthPage } from './pages/AuthPage'
 import { ContactsPage } from './pages/ContactsPage'
+import { DashboardPage } from './pages/DashboardPage'
+import { TrashPage } from './pages/TrashPage'
 import { ToastProvider } from './toast/ToastProvider'
 
 // Routing: which component shows for which url (without reloading the page).
@@ -20,6 +22,8 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route element={<Layout />}>
                 <Route path="/contacts" element={<ContactsPage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/trash" element={<TrashPage />} />
               </Route>
             </Route>
 

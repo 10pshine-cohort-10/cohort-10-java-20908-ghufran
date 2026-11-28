@@ -6,6 +6,8 @@ import { ThemeToggle } from './ThemeToggle'
 
 const LINKS = [
   { to: '/contacts', label: 'Contacts', icon: 'contacts' },
+  { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { to: '/trash', label: 'Trash', icon: 'trash' },
 ]
 
 // The frame around every logged-in page.

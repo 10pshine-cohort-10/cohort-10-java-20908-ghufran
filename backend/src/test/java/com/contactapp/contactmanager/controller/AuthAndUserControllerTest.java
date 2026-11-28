@@ -1,5 +1,6 @@
 package com.contactapp.contactmanager.controller;
 
+import com.contactapp.contactmanager.repository.UserRepository;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -34,6 +35,9 @@ class AuthAndUserControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean // the real JwtDecoder looks up the token version here
+    private UserRepository userRepository;
 
     @MockitoBean
     private AuthService authService;
@@ -97,11 +101,13 @@ class AuthAndUserControllerTest {
     }
 
     @Test
-    void changePasswordReturns204() throws Exception {
+    void changePasswordReturnsANewToken() throws Exception {
+        when(authService.changePassword(eq(7L), any())).thenReturn(new AuthResponse("new-tok", "Bearer", 60, user()));
+
         mockMvc.perform(put("/api/users/me/password").with(jwt().jwt(t -> t.subject("7")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"Secret123\",\"newPassword\":\"NewSecret456\"}"))
-                .andExpect(status().isNoContent());
-        verify(authService).changePassword(eq(7L), any());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("new-tok"));
     }
 }

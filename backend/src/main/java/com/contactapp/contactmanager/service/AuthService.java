@@ -93,7 +93,7 @@ public class AuthService {
     }
 
     @Transactional
-    public void changePassword(Long userId, ChangePasswordRequest request) {
+    public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
         User user = findUser(userId);
 
         // a wrong CURRENT password is a 400 (not 401), so the frontend does not log the user out
@@ -105,7 +105,9 @@ public class AuthService {
         }
         requireHashableLength(request.newPassword());
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.increaseTokenVersion(); // every token handed out before this moment stops working
         log.info("User {} changed their password", userId);
+        return toAuthResponse(user); // a new token, so the person who changed it stays logged in
     }
 
     private User findUser(Long userId) {

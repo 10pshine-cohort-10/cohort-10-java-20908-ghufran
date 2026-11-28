@@ -1,5 +1,6 @@
 package com.contactapp.contactmanager.controller;
 
+import com.contactapp.contactmanager.repository.UserRepository;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -48,6 +49,9 @@ class ContactControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean // the real JwtDecoder looks up the token version here
+    private UserRepository userRepository;
 
     @MockitoBean
     private ContactService contactService;
@@ -100,6 +104,18 @@ class ContactControllerTest {
                 .andExpect(jsonPath("$.message").value("Validation failed"))
                 .andExpect(jsonPath("$.fieldErrors['phones[0].phone']").exists());
         verifyNoInteractions(contactService);
+    }
+
+    @Test
+    void emptyPhoneAlwaysSaysRequired() throws Exception {
+        String emptyPhone = """
+                {"firstName":"Ali","lastName":"Khan","phones":[{"phone":"","label":"home"}]}
+                """;
+
+        mockMvc.perform(post("/api/contacts").with(loggedIn())
+                        .contentType(MediaType.APPLICATION_JSON).content(emptyPhone))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['phones[0].phone']").value("Phone number is required"));
     }
 
     @Test

@@ -4,14 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
+import com.contactapp.contactmanager.dto.ContactRequest;
+import com.contactapp.contactmanager.dto.PhoneDto;
 import com.contactapp.contactmanager.entity.Contact;
 import com.contactapp.contactmanager.entity.Phone;
 import com.contactapp.contactmanager.entity.User;
+import com.contactapp.contactmanager.exception.ResourceNotFoundException;
 import com.contactapp.contactmanager.repository.ContactRepository;
 import com.contactapp.contactmanager.repository.UserRepository;
 import com.contactapp.contactmanager.service.ContactService;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
@@ -23,7 +28,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * INTEGRATION test for two things happening at the same time: a contact is being recovered while the
+ * INTEGRATION tests for two things happening at the same time. Example: a contact is being recovered while the
  * clean-up job runs. The job must wait, look again, and leave the recovered contact alone.
  * (No @Transactional here: the two sides need their own real transactions.)
  */
@@ -71,7 +76,7 @@ class TrashLockIntegrationTest {
         CompletableFuture<Integer> purge = new CompletableFuture<>();
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             // this is the "restore" side: lock the row, then recover it
-            Contact locked = contactRepository.findForRestore(contactId, userId).orElseThrow();
+            Contact locked = contactRepository.findForUpdate(contactId, userId).orElseThrow();
             locked.setDeletedAt(null);
             contactRepository.flush();
 
@@ -93,6 +98,40 @@ class TrashLockIntegrationTest {
         assertThat(contactRepository.findById(contactId)).isPresent();
     }
 
+    @Test
+    void anEditCannotUndoADeleteThatIsStillRunning() {
+        User user = new User();
+        user.setName("Sara");
+        user.setEmail("race@test.com");
+        user.setPasswordHash("not-used-in-this-test");
+        Long userId = userRepository.save(user).getId();
+
+        ContactRequest details = new ContactRequest("Edited", "Contact", null, null,
+                List.of(new PhoneDto(null, "03001234567", "home")));
+        Long contactId = contactService.create(userId, details).id();
+
+        CompletableFuture<Object> edit = new CompletableFuture<>();
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            contactService.delete(userId, contactId);
+            contactRepository.flush();
+
+            CompletableFuture.runAsync(() -> {
+                try {
+                    edit.complete(contactService.update(userId, contactId, details));
+                } catch (RuntimeException e) {
+                    edit.completeExceptionally(e);
+                }
+            });
+            waitForBlockedSession(); // the edit is waiting for the delete to finish
+        });
+
+        // after the delete, the edit looks again and finds the contact in the trash
+        assertThatThrownBy(() -> edit.get(10, TimeUnit.SECONDS))
+                .isInstanceOf(ExecutionException.class)
+                .hasCauseInstanceOf(ResourceNotFoundException.class);
+        assertThat(contactRepository.findById(contactId).orElseThrow().getDeletedAt()).isNotNull();
+    }
+
     // H2 lists every database connection; BLOCKER_ID is filled in while one connection waits for another's lock
     private void waitForBlockedSession() {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -100,7 +139,7 @@ class TrashLockIntegrationTest {
                 "SELECT COUNT(*) FROM INFORMATION_SCHEMA.SESSIONS WHERE BLOCKER_ID IS NOT NULL",
                 Integer.class) == 0) {
             if (System.nanoTime() > deadline) {
-                fail("the purge never waited for the restore's lock");
+                fail("the second change never waited for the lock");
             }
             Thread.onSpinWait();
         }

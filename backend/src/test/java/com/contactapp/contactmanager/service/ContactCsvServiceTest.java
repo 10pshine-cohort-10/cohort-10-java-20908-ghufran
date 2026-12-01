@@ -187,4 +187,56 @@ class ContactCsvServiceTest {
         assertThatThrownBy(() -> csvService.importCsv(1L, stream)).hasMessageContaining("at most");
         verify(contactService, never()).create(any(), any());
     }
+
+    @Test
+    void aColumnThatAppearsTwiceIsRejectedBeforeAnythingIsSaved() {
+        InputStream file = csv("First Name,Last Name,Phones,PHONES\nAli,Khan,03001234567,03007654321\n");
+
+        assertThatThrownBy(() -> csvService.importCsv(1L, file))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("The column \"Phones\" appears more than once");
+        verify(contactService, never()).create(any(), any());
+    }
+
+    @Test
+    void repeatedColumnsThatAreNotUsedDoNotStopTheImport() {
+        // only the five columns this import reads must be unique
+        ImportResult result = csvService.importCsv(1L,
+                csv("First Name,Last Name,Phones,Notes,Notes\nAli,Khan,03001234567,a,b\n"));
+
+        assertThat(result.imported()).isEqualTo(1);
+    }
+
+    @Test
+    void aFileThatIsNotUtf8IsRejectedBeforeAnythingIsSaved() {
+        // ISO-8859-1 writes the last letter of this name as the single byte 0xE9, which is not valid UTF-8
+        InputStream file = new ByteArrayInputStream(
+                "First Name,Last Name,Phones\nJosé,Khan,03001234567\n".getBytes(StandardCharsets.ISO_8859_1));
+
+        assertThatThrownBy(() -> csvService.importCsv(1L, file))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("UTF-8");
+        verify(contactService, never()).create(any(), any());
+    }
+
+    @Test
+    void badBytesFarIntoTheFileAreRejectedToo() {
+        // far beyond the first block the reader loads, so the error happens while the rows are being read
+        String goodRows = "Ali,Khan,03001234567\n".repeat(900);
+        InputStream file = new ByteArrayInputStream(("First Name,Last Name,Phones\n" + goodRows
+                + "José,Khan,03001234567\n").getBytes(StandardCharsets.ISO_8859_1));
+
+        assertThatThrownBy(() -> csvService.importCsv(1L, file)).hasMessageContaining("UTF-8");
+        verify(contactService, never()).create(any(), any());
+    }
+
+    @Test
+    void validUtf8NamesAreKeptUnchanged() {
+        csvService.importCsv(1L, csv("First Name,Last Name,Phones\nJosé,علی,03001234567\n"));
+
+        ArgumentCaptor<ContactRequest> saved = ArgumentCaptor.forClass(ContactRequest.class);
+        verify(contactService).create(eq(1L), saved.capture());
+        assertThat(saved.getValue().firstName()).isEqualTo("José");
+        assertThat(saved.getValue().lastName()).isEqualTo("علی");
+    }
 }

@@ -9,6 +9,12 @@ GO
 USE contact_db;
 GO
 
+-- The unique indexes further down are "filtered" indexes, and SQL Server only accepts them (and later inserts
+-- into such a table) when QUOTED_IDENTIFIER is ON. SSMS has it ON, but the older sqlcmd (ODBC version)
+-- starts with it OFF, so it is switched on here, before any table is created.
+SET QUOTED_IDENTIFIER ON;
+GO
+
 -- Differences from MySQL:
 --   AUTO_INCREMENT  ->  IDENTITY(1,1)
 --   TIMESTAMP       ->  DATETIME2   (in SQL Server "TIMESTAMP" means something completely different)

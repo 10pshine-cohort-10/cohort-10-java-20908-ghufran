@@ -318,7 +318,19 @@ fi
 
 verbose "Found extracted Maven distribution directory: $actualDistributionDir"
 printf %s\\n "$distributionUrl" >"$TMP_DOWNLOAD_DIR/$actualDistributionDir/mvnw.url"
-mv -- "$TMP_DOWNLOAD_DIR/$actualDistributionDir" "$MAVEN_HOME" || [ -d "$MAVEN_HOME" ] || die "fail to move MAVEN_HOME"
+# local change: first copy next to the final place, then rename. Moving from another disk copies file by
+# file, and a second mvnw started meanwhile could use the half-copied folder
+# mktemp creates a new folder in one step, so two runs can never get the same one
+stagingDir="$(mktemp -d "$MAVEN_HOME.partial.XXXXXX")" || die "cannot create staging dir"
+stagingName="${stagingDir##*/}"
+clean() { rm -rf -- "$TMP_DOWNLOAD_DIR" "$stagingDir"; } # also on failure, via the trap set above
+mv -- "$TMP_DOWNLOAD_DIR/$actualDistributionDir" "$stagingDir/$stagingName" || die "fail to move MAVEN_HOME"
+if [ ! -d "$MAVEN_HOME" ]; then
+  mv -- "$stagingDir/$stagingName" "$MAVEN_HOME" || [ -d "$MAVEN_HOME" ] || die "fail to move MAVEN_HOME"
+fi
+# if another run created MAVEN_HOME just before our rename, mv put our copy INSIDE it: remove that copy.
+# The unique name makes sure nothing else can be removed
+rm -rf -- "${MAVEN_HOME:?}/${stagingName:?}"
 
 clean || :
 exec_maven "$@"

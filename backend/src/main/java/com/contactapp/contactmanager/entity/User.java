@@ -34,6 +34,11 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
+    // Goes up by one on every password change. Each token remembers the number it was made with,
+    // so all older tokens stop working.
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -83,6 +88,14 @@ public class User {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void increaseTokenVersion() {
+        tokenVersion++;
     }
 
     public LocalDateTime getCreatedAt() {

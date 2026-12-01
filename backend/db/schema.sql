@@ -7,6 +7,7 @@ CREATE TABLE users (
     email VARCHAR(255) UNIQUE,
     phone VARCHAR(20) UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
+    token_version INT NOT NULL DEFAULT 0, -- goes up on every password change
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB; -- InnoDB is the MySQL engine that enforces foreign keys (and ON DELETE CASCADE)
 
@@ -23,6 +24,9 @@ CREATE TABLE contacts (
         REFERENCES users(id)
         ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- the clean-up job searches by deleted_at; the index lets it touch only the old rows
+CREATE INDEX ix_contacts_deleted_at ON contacts(deleted_at);
 
 CREATE TABLE emails (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

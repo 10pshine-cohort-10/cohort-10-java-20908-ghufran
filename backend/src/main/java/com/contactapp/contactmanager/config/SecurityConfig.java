@@ -1,5 +1,13 @@
 package com.contactapp.contactmanager.config;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -28,6 +36,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 public class SecurityConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -36,6 +46,9 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults()) // uses the corsConfigurationSource bean below
                 // STATELESS = the server remembers nobody; the token must come with every request
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // errors thrown while a token is checked happen BEFORE the controllers, so the
+                // @RestControllerAdvice never sees them: this filter turns them into our JSON error
+                .addFilterBefore(tokenCheckErrorFilter(), BearerTokenAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/error").permitAll() // register + login are public
                         .anyRequest().authenticated())                          // everything else needs a valid token
@@ -47,6 +60,23 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, ex) ->
                                 writeJson(response, 403, "Forbidden", "You are not allowed to do this")));
         return http.build();
+    }
+
+    // not a @Bean on purpose: it must run only inside the security chain
+    private static OncePerRequestFilter tokenCheckErrorFilter() {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                            FilterChain chain) throws ServletException, IOException {
+                try {
+                    chain.doFilter(request, response);
+                } catch (TokenCheckUnavailableException e) {
+                    log.error("Token check failed [{} {}]", request.getMethod(), request.getRequestURI(), e);
+                    writeJson(response, 503, "Service Unavailable",
+                            "The service is temporarily unavailable. Please try again.");
+                }
+            }
+        };
     }
 
     // BCrypt: a one-way hash with a built-in random "salt". Same password -> different hash every time,

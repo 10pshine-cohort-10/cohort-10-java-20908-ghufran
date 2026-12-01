@@ -13,6 +13,12 @@ export function LoginForm() {
   function handleChange(event) {
     const { name, value } = event.target
     setForm((previous) => ({ ...previous, [name]: value })) // copy, then change one key
+    // the old messages are about the old text, so remove them as soon as the user edits
+    setError((previous) => {
+      const fieldErrors = { ...previous.fieldErrors }
+      delete fieldErrors[name]
+      return { message: '', fieldErrors }
+    })
   }
 
   async function handleSubmit(event) {

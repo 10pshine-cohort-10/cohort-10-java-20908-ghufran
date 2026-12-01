@@ -72,7 +72,7 @@ class AuthServiceTest {
     void changePasswordRejectsAPasswordLongerThan72Bytes() {
         User user = userWithPassword("Secret123");
         String oldHash = user.getPasswordHash();
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findForUpdate(1L)).thenReturn(Optional.of(user));
         ChangePasswordRequest request = new ChangePasswordRequest("Secret123", TOO_MANY_BYTES);
 
         assertThatThrownBy(() -> authService.changePassword(1L, request))
@@ -184,7 +184,7 @@ class AuthServiceTest {
     @Test
     void changePasswordStoresTheNewHash() {
         User user = userWithPassword("Secret123");
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findForUpdate(1L)).thenReturn(Optional.of(user));
 
         authService.changePassword(1L, new ChangePasswordRequest("Secret123", "NewSecret456"));
 
@@ -193,7 +193,7 @@ class AuthServiceTest {
 
     @Test
     void changePasswordRejectsWrongCurrentPassword() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(userWithPassword("Secret123")));
+        when(userRepository.findForUpdate(1L)).thenReturn(Optional.of(userWithPassword("Secret123")));
         ChangePasswordRequest request = new ChangePasswordRequest("Wrong1234", "NewSecret456");
 
         assertThatThrownBy(() -> authService.changePassword(1L, request))
@@ -203,7 +203,7 @@ class AuthServiceTest {
 
     @Test
     void changePasswordRejectsSamePassword() {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(userWithPassword("Secret123")));
+        when(userRepository.findForUpdate(1L)).thenReturn(Optional.of(userWithPassword("Secret123")));
         ChangePasswordRequest request = new ChangePasswordRequest("Secret123", "Secret123");
 
         assertThatThrownBy(() -> authService.changePassword(1L, request))

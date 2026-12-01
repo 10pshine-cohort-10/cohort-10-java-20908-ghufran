@@ -1,10 +1,10 @@
 package com.contactapp.contactmanager.controller;
 
+import com.contactapp.contactmanager.dto.AuthResponse;
 import com.contactapp.contactmanager.dto.ChangePasswordRequest;
 import com.contactapp.contactmanager.dto.UserResponse;
 import com.contactapp.contactmanager.service.AuthService;
 import jakarta.validation.Valid;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,11 +30,10 @@ public class UserController {
         return authService.getProfile(Long.valueOf(jwt.getSubject()));
     }
 
-    // PUT /api/users/me/password -> 204
+    // PUT /api/users/me/password -> 200 + a new token (all older tokens stop working)
     @PutMapping("/password")
-    public ResponseEntity<Void> changePassword(@AuthenticationPrincipal Jwt jwt,
+    public AuthResponse changePassword(@AuthenticationPrincipal Jwt jwt,
                                                @Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(Long.valueOf(jwt.getSubject()), request);
-        return ResponseEntity.noContent().build();
+        return authService.changePassword(Long.valueOf(jwt.getSubject()), request);
     }
 }

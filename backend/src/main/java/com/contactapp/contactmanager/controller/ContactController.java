@@ -62,9 +62,11 @@ public class ContactController {
             @RequestParam(defaultValue = "10") int size) {
 
         // never trust the client: keep page >= 0 and 1 <= size <= 50, and fix the sort order ourselves
-        int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("firstName", "lastName"));
+        // the database position (page x size) must still fit in an int
+        int safePage = Math.min(Math.max(page, 0), Integer.MAX_VALUE / safeSize);
+        // "id" decides between equal names; without it one contact could appear on two pages
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("firstName", "lastName", "id"));
 
         return PageResponse.from(contactService.list(userId(jwt), search, pageable));
     }

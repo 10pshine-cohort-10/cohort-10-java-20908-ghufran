@@ -1,5 +1,6 @@
 package com.contactapp.contactmanager.service;
 
+import java.util.Optional;
 import com.contactapp.contactmanager.dto.ContactRequest;
 import com.contactapp.contactmanager.dto.ContactResponse;
 import com.contactapp.contactmanager.dto.EmailDto;
@@ -71,7 +72,7 @@ public class ContactService {
 
     @Transactional
     public ContactResponse update(Long userId, Long contactId, ContactRequest request) {
-        Contact contact = findActive(userId, contactId);
+        Contact contact = findActiveForChange(userId, contactId);
         applyRequest(contact, request);
         // flush = write the changes to the database NOW, so the new emails/phones get their ids
         // before we build the response (otherwise their id would show as null)
@@ -83,7 +84,7 @@ public class ContactService {
     /** Soft delete: the row stays, we only stamp the time. It can be recovered for 30 days. */
     @Transactional
     public void delete(Long userId, Long contactId) {
-        Contact contact = findActive(userId, contactId);
+        Contact contact = findActiveForChange(userId, contactId);
         contact.setDeletedAt(LocalDateTime.now());
         log.info("User {} moved contact {} to trash", userId, contactId);
     }
@@ -97,7 +98,7 @@ public class ContactService {
 
     @Transactional
     public ContactResponse restore(Long userId, Long contactId) {
-        Contact contact = contactRepository.findForRestore(contactId, userId)
+        Contact contact = contactRepository.findForUpdate(contactId, userId)
                 .filter(c -> c.getDeletedAt() != null)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found in trash"));
 
@@ -124,8 +125,16 @@ public class ContactService {
     // Finds a contact only if it is THIS user's and not in the trash. Otherwise: "not found".
     // We deliberately say "not found" (not "forbidden") so nobody can discover other users' ids.
     private Contact findActive(Long userId, Long contactId) {
-        return contactRepository.findByIdAndUserId(contactId, userId)
-                .filter(c -> c.getDeletedAt() == null)
+        return onlyActive(contactRepository.findByIdAndUserId(contactId, userId));
+    }
+
+    // the same rule, but the row stays locked until the change is saved
+    private Contact findActiveForChange(Long userId, Long contactId) {
+        return onlyActive(contactRepository.findForUpdate(contactId, userId));
+    }
+
+    private static Contact onlyActive(Optional<Contact> found) {
+        return found.filter(c -> c.getDeletedAt() == null)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
     }
 

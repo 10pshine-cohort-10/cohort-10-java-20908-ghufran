@@ -19,6 +19,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
+    /** Name of the token field that holds the user's token version. */
+    public static final String VERSION_CLAIM = "ver";
+
     private final JwtEncoder jwtEncoder;
     private final long expirationMinutes;
 
@@ -32,6 +35,7 @@ public class JwtService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer("contact-manager")
                 .subject(String.valueOf(user.getId())) // the user id: this is how we know who is calling
+                .claim(VERSION_CLAIM, user.getTokenVersion())
                 .issuedAt(now)
                 .expiresAt(now.plus(expirationMinutes, ChronoUnit.MINUTES))
                 .build();

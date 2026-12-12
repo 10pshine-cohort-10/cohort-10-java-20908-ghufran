@@ -15,6 +15,8 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -127,12 +129,23 @@ public class ContactCsvService {
                 .setTrim(true)
                 .setIgnoreEmptyLines(true)
                 .get();
-        try (Reader reader = new InputStreamReader(file, StandardCharsets.UTF_8);
+        // REPORT = stop at a byte that is not valid UTF-8. The default would silently replace it with "?" and
+        // save a changed name (for example a file saved by older Excel versions as plain "CSV").
+        var decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+        try (Reader reader = new InputStreamReader(file, decoder);
              CSVParser parser = format.parse(skipBom(reader))) {
 
             if (!hasHeader(parser, FIRST_NAME) || !hasHeader(parser, LAST_NAME) || !hasHeader(parser, PHONES)) {
                 throw new BadRequestException(
                         "The file must have the columns: First Name, Last Name, Phones (Title and Emails are optional)");
+            }
+            // The parser accepts a repeated column and quietly keeps only the last one, so numbers would be lost
+            for (String column : List.of(FIRST_NAME, LAST_NAME, TITLE, PHONES, EMAILS)) {
+                if (parser.getHeaderNames().stream().filter(column::equalsIgnoreCase).count() > 1) {
+                    throw new BadRequestException("The column \"" + column + "\" appears more than once");
+                }
             }
             List<ContactRequest> rows = new ArrayList<>();
             for (CSVRecord csvRow : parser) {
@@ -147,8 +160,20 @@ public class ContactCsvService {
             return rows;
         } catch (IOException | UncheckedIOException | IllegalArgumentException | IllegalStateException e) {
             log.warn("Could not read uploaded CSV: {}", e.getMessage());
-            throw new BadRequestException("This file could not be read as a CSV file");
+            throw new BadRequestException(isNotUtf8(e)
+                    ? "This file is not saved as UTF-8. In Excel, save it as \"CSV UTF-8\" and upload it again"
+                    : "This file could not be read as a CSV file");
         }
+    }
+
+    // the decoder's complaint can arrive wrapped inside another exception
+    private static boolean isNotUtf8(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof CharacterCodingException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasHeader(CSVParser parser, String name) {

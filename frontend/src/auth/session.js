@@ -4,6 +4,7 @@
 // so never insert untrusted HTML into the page (React escapes text for us by default).
 const TOKEN_KEY = 'cm_token'
 const USER_KEY = 'cm_user'
+let passwordChangePending = false
 
 // The browser can BLOCK storage (privacy settings). Then even reading sessionStorage throws an error,
 // so every access here is protected and the app keeps working.
@@ -16,6 +17,9 @@ function removeQuietly(key) {
 }
 
 export const session = {
+  beginPasswordChange: () => { passwordChangePending = true },
+  endPasswordChange: () => { passwordChangePending = false },
+  isPasswordChangePending: () => passwordChangePending,
   getToken: () => {
     try {
       return sessionStorage.getItem(TOKEN_KEY)

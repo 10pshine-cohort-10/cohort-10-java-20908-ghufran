@@ -40,3 +40,13 @@ export function saveTheme(theme) {
     // the theme still works for this visit
   }
 }
+
+// When no explicit choice is saved, keep the page and toggle in sync with OS theme changes.
+const systemThemeQuery = globalThis.matchMedia?.('(prefers-color-scheme: dark)')
+systemThemeQuery?.addEventListener?.('change', (event) => {
+  if (chosen !== null) return
+  const saved = readSaved()
+  if (saved === 'light' || saved === 'dark') return
+  applyTheme(event.matches ? 'dark' : 'light')
+  listeners.forEach((listener) => listener())
+})

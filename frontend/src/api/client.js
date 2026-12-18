@@ -26,7 +26,8 @@ api.interceptors.response.use(
     // says nothing about the session we have now
     const token = session.getToken()
     const sentWithCurrentToken = Boolean(token) && error.config?.headers?.Authorization === `Bearer ${token}`
-    if (error.response?.status === 401 && !isAuthCall && sentWithCurrentToken) {
+    if (error.response?.status === 401 && !isAuthCall && sentWithCurrentToken
+      && !session.isPasswordChangePending()) {
       window.dispatchEvent(new Event('auth:expired'))
     }
     return Promise.reject(error)

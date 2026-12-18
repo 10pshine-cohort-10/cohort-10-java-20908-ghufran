@@ -12,6 +12,8 @@ export function AuthProvider({ children }) {
 
   // useRef: a value that survives re-draws without causing one. It numbers the login/register requests.
   const latestRequest = useRef(0)
+  const passwordChangeLock = useRef(false)
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
 
   // Only the NEWEST login/register request may start a session. If the user switched tabs and sent a
   // second one, a late answer to the first is ignored.
@@ -44,17 +46,32 @@ export function AuthProvider({ children }) {
   // It is saved only if the SAME session is still active: if the user logged out (or someone else logged in)
   // while waiting, the late answer is ignored. Returns true when this session was updated.
   const changePassword = useCallback(async (currentPassword, newPassword) => {
+    if (passwordChangeLock.current) return false
+    passwordChangeLock.current = true
+    setIsChangingPassword(true)
     const tokenBefore = session.getToken()
-    const data = await usersApi.changePassword(currentPassword, newPassword)
-    if (session.getToken() !== tokenBefore) {
-      return false
+    session.beginPasswordChange()
+    try {
+      const data = await usersApi.changePassword(currentPassword, newPassword)
+      if (session.getToken() !== tokenBefore) return false
+      if (!session.save(data.token, data.user)) {
+        logout()
+        return false
+      }
+      setUser(data.user)
+      return true
+    } catch (error) {
+      if (error.response?.status === 401) logout()
+      if (!error.response || error.response.status >= 500) {
+        error.passwordOutcomeUnknown = true
+        error.userMessage = 'Password change may have succeeded, but the response was not confirmed. Sign in again using your new password; if that fails, try your previous password.'
+      }
+      throw error
+    } finally {
+      session.endPasswordChange()
+      passwordChangeLock.current = false
+      setIsChangingPassword(false)
     }
-    if (!session.save(data.token, data.user)) {
-      logout()
-      return false
-    }
-    setUser(data.user)
-    return true
   }, [logout])
 
   // useEffect: code that connects React to the outside world, here a browser event.
@@ -65,7 +82,7 @@ export function AuthProvider({ children }) {
   }, [logout])
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, changePassword }}>
+    <AuthContext.Provider value={{ user, login, register, logout, changePassword, isChangingPassword }}>
       {children}
     </AuthContext.Provider>
   )

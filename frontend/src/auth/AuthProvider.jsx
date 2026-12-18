@@ -50,7 +50,7 @@ export function AuthProvider({ children }) {
     passwordChangeLock.current = true
     setIsChangingPassword(true)
     const tokenBefore = session.getToken()
-    session.beginPasswordChange()
+    session.beginPasswordChange(tokenBefore)
     try {
       const data = await usersApi.changePassword(currentPassword, newPassword)
       if (session.getToken() !== tokenBefore) return false
@@ -61,14 +61,14 @@ export function AuthProvider({ children }) {
       setUser(data.user)
       return true
     } catch (error) {
-      if (error.response?.status === 401) logout()
+      if (error.response?.status === 401 && session.getToken() === tokenBefore) logout()
       if (!error.response || error.response.status >= 500) {
         error.passwordOutcomeUnknown = true
         error.userMessage = 'Password change may have succeeded, but the response was not confirmed. Sign in again using your new password; if that fails, try your previous password.'
       }
       throw error
     } finally {
-      session.endPasswordChange()
+      session.endPasswordChange(tokenBefore)
       passwordChangeLock.current = false
       setIsChangingPassword(false)
     }

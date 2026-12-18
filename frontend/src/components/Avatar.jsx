@@ -11,7 +11,7 @@ function colorFor(name) {
 
 // Round circle with initials, like the Contacts app on a phone.
 export function Avatar({ firstName, lastName = '', size = 'md' }) {
-  const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase()
+  const initials = `${Array.from(firstName)[0] ?? ''}${Array.from(lastName)[0] ?? ''}`.toUpperCase()
   return (
     <span className={`avatar avatar-${size} avatar-color-${colorFor(firstName + lastName)}`} aria-hidden="true">
       {initials}

@@ -27,7 +27,8 @@ api.interceptors.response.use(
     const token = session.getToken()
     const sentWithCurrentToken = Boolean(token) && error.config?.headers?.Authorization === `Bearer ${token}`
     if (error.response?.status === 401 && !isAuthCall && sentWithCurrentToken) {
-      window.dispatchEvent(new Event('auth:expired'))
+      const deferred = session.deferExpiredToken(token)
+      if (!deferred) window.dispatchEvent(new Event('auth:expired'))
     }
     return Promise.reject(error)
   },

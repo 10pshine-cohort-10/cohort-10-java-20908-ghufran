@@ -8,7 +8,7 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { useToast } from '../toast/useToast'
 
 export function ProfilePage() {
-  const { logout, isChangingPassword } = useAuth()
+  const { logout, isChangingPassword , token } = useAuth()
   const showToast = useToast()
   const [profile, setProfile] = useState(null)
   const [loadError, setLoadError] = useState('')
@@ -19,7 +19,10 @@ export function ProfilePage() {
     let ignore = false
     usersApi.me()
       .then((result) => {
-        if (!ignore) setProfile(result)
+        if (!ignore){
+          setProfile(result)
+          setLoadError('')
+        }
       })
       .catch((err) => {
         if (!ignore) setLoadError(parseApiError(err).message)
@@ -27,7 +30,7 @@ export function ProfilePage() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [token])
 
   function handlePasswordChanged() {
     setShowPasswordModal(false)

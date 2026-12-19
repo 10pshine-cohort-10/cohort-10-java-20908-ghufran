@@ -50,3 +50,10 @@ systemThemeQuery?.addEventListener?.('change', (event) => {
   applyTheme(event.matches ? 'dark' : 'light')
   listeners.forEach((listener) => listener())
 })
+// When another tab changes the saved theme, apply it here too and tell the toggle.
+globalThis.addEventListener?.('storage', (event) => {
+  if (event.key !== KEY) return
+  if (chosen !== null) return // keep the choice made during this visit
+  applyTheme(currentTheme())
+  listeners.forEach((listener) => listener())
+})

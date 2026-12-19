@@ -4,7 +4,8 @@
 // so never insert untrusted HTML into the page (React escapes text for us by default).
 const TOKEN_KEY = 'cm_token'
 const USER_KEY = 'cm_user'
-let passwordChangeToken = null
+let sessionGeneration = 0
+let passwordChangeSession = null
 let deferredExpiredToken = null
 
 // The browser can BLOCK storage (privacy settings). Then even reading sessionStorage throws an error,
@@ -18,21 +19,32 @@ function removeQuietly(key) {
 }
 
 export const session = {
-  beginPasswordChange: (token) => {
-    passwordChangeToken = token
+  beginPasswordChange: (token, generation) => {
+    passwordChangeSession = { token, generation }
     deferredExpiredToken = null
   },
-  endPasswordChange: (token) => {
-    if (passwordChangeToken !== token) return
-    const shouldExpire = deferredExpiredToken === token && session.getToken() === token
-    passwordChangeToken = null
+  endPasswordChange: (token, generation) => {
+    if (passwordChangeSession?.token !== token || passwordChangeSession.generation !== generation) return
+    const shouldExpire = deferredExpiredToken?.token === token
+      && deferredExpiredToken.generation === generation
+      && sessionGeneration === generation
+      && session.getToken() === token
+    passwordChangeSession = null
     deferredExpiredToken = null
     if (shouldExpire) window.dispatchEvent(new Event('auth:expired'))
   },
-  isPasswordChangePending: (token) => passwordChangeToken === token,
-  deferExpiredToken: (token) => {
-    if (passwordChangeToken !== token) return false
-    deferredExpiredToken = token
+  getGeneration: () => sessionGeneration,
+  advanceGeneration: () => { sessionGeneration += 1 },
+  startSession: (token, user) => {
+    if (!session.save(token, user)) return false
+    sessionGeneration += 1
+    return true
+  },
+  deferExpiredToken: (token, generation) => {
+    if (passwordChangeSession?.token !== token
+      || passwordChangeSession.generation !== generation
+      || sessionGeneration !== generation) return false
+    deferredExpiredToken = { token, generation }
     return true
   },
   getToken: () => {

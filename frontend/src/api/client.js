@@ -10,6 +10,7 @@ export const api = axios.create({
 // REQUEST interceptor: runs before every request. Attaches the JWT, so we never repeat this code.
 api.interceptors.request.use((config) => {
   const token = session.getToken()
+  config.cmSessionGeneration = session.getGeneration()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -25,9 +26,12 @@ api.interceptors.response.use(
     // an answer to a request sent with an earlier token (before a new login or a password change)
     // says nothing about the session we have now
     const token = session.getToken()
-    const sentWithCurrentToken = Boolean(token) && error.config?.headers?.Authorization === `Bearer ${token}`
-    if (error.response?.status === 401 && !isAuthCall && sentWithCurrentToken) {
-      const deferred = session.deferExpiredToken(token)
+    const requestGeneration = error.config?.cmSessionGeneration
+    const sentWithCurrentSession = Boolean(token)
+      && error.config?.headers?.Authorization === `Bearer ${token}`
+      && requestGeneration === session.getGeneration()
+    if (error.response?.status === 401 && !isAuthCall && sentWithCurrentSession) {
+      const deferred = session.deferExpiredToken(token, requestGeneration)
       if (!deferred) window.dispatchEvent(new Event('auth:expired'))
     }
     return Promise.reject(error)

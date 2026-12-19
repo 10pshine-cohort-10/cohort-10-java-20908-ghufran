@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
     const requestNumber = latestRequest.current
     const { data } = await api.post(url, body)
     if (requestNumber !== latestRequest.current) return
-    if (!session.save(data.token, data.user)) {
+    if (!session.startSession(data.token, data.user)) {
       const error = new Error('Browser storage is blocked')
       error.userMessage = 'Your browser is blocking storage, so you cannot log in. Allow site data and try again.'
       throw error
@@ -38,6 +38,7 @@ export function AuthProvider({ children }) {
   const register = useCallback((form) => authenticate('/auth/register', form), [authenticate])
 
   const logout = useCallback(() => {
+    session.advanceGeneration()
     session.clear()
     setUser(null)
   }, [])
@@ -50,10 +51,11 @@ export function AuthProvider({ children }) {
     passwordChangeLock.current = true
     setIsChangingPassword(true)
     const tokenBefore = session.getToken()
-    session.beginPasswordChange(tokenBefore)
+    const generationBefore = session.getGeneration()
+    session.beginPasswordChange(tokenBefore, generationBefore)
     try {
       const data = await usersApi.changePassword(currentPassword, newPassword)
-      if (session.getToken() !== tokenBefore) return false
+      if (session.getToken() !== tokenBefore || session.getGeneration() !== generationBefore) return false
       if (!session.save(data.token, data.user)) {
         logout()
         return false
@@ -61,14 +63,15 @@ export function AuthProvider({ children }) {
       setUser(data.user)
       return true
     } catch (error) {
-      if (error.response?.status === 401 && session.getToken() === tokenBefore) logout()
+      if (error.response?.status === 401 && session.getToken() === tokenBefore
+        && session.getGeneration() === generationBefore) logout()
       if (!error.response || error.response.status >= 500) {
         error.passwordOutcomeUnknown = true
         error.userMessage = 'Password change may have succeeded, but the response was not confirmed. Sign in again using your new password; if that fails, try your previous password.'
       }
       throw error
     } finally {
-      session.endPasswordChange(tokenBefore)
+      session.endPasswordChange(tokenBefore, generationBefore)
       passwordChangeLock.current = false
       setIsChangingPassword(false)
     }

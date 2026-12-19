@@ -37,11 +37,15 @@ export function ProfilePage() {
     showToast('Your password has been changed.')
   }
 
+  const statusMessage = loadError ? '' : profile ? 'Profile loaded.' : 'Loading profile...'
+
   return (
     <div className="page">
       <h1>My profile</h1>
       {loadError && <p className="alert" role="alert">{loadError}</p>}
-      {!profile && !loadError && <p>Loading profile...</p>}
+      <p role="status" aria-live="polite" className={profile || loadError ? 'sr-only' : undefined}>
+        {statusMessage}
+      </p>
 
       {profile && (
         <>

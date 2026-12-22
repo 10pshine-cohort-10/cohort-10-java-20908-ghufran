@@ -3,6 +3,7 @@ package com.contactapp.contactmanager.service;
 import com.contactapp.contactmanager.entity.User;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -10,6 +11,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
+
 
 /**
  * Creates the login token. A JWT is three parts: header.payload.signature
@@ -36,6 +38,7 @@ public class JwtService {
                 .issuer("contact-manager")
                 .subject(String.valueOf(user.getId())) // the user id: this is how we know who is calling
                 .claim(VERSION_CLAIM, user.getTokenVersion())
+                .id(UUID.randomUUID().toString())
                 .issuedAt(now)
                 .expiresAt(now.plus(expirationMinutes, ChronoUnit.MINUTES))
                 .build();

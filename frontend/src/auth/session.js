@@ -4,6 +4,9 @@
 // so never insert untrusted HTML into the page (React escapes text for us by default).
 const TOKEN_KEY = 'cm_token'
 const USER_KEY = 'cm_user'
+let sessionGeneration = 0
+let passwordChangeSession = null
+let deferredExpiredToken = null
 
 // The browser can BLOCK storage (privacy settings). Then even reading sessionStorage throws an error,
 // so every access here is protected and the app keeps working.
@@ -16,6 +19,34 @@ function removeQuietly(key) {
 }
 
 export const session = {
+  beginPasswordChange: (token, generation) => {
+    passwordChangeSession = { token, generation }
+    deferredExpiredToken = null
+  },
+  endPasswordChange: (token, generation) => {
+    if (passwordChangeSession?.token !== token || passwordChangeSession.generation !== generation) return
+    const shouldExpire = deferredExpiredToken?.token === token
+      && deferredExpiredToken.generation === generation
+      && sessionGeneration === generation
+      && session.getToken() === token
+    passwordChangeSession = null
+    deferredExpiredToken = null
+    if (shouldExpire) window.dispatchEvent(new Event('auth:expired'))
+  },
+  getGeneration: () => sessionGeneration,
+  advanceGeneration: () => { sessionGeneration += 1 },
+  startSession: (token, user) => {
+    if (!session.save(token, user)) return false
+    sessionGeneration += 1
+    return true
+  },
+  deferExpiredToken: (token, generation) => {
+    if (passwordChangeSession?.token !== token
+      || passwordChangeSession.generation !== generation
+      || sessionGeneration !== generation) return false
+    deferredExpiredToken = { token, generation }
+    return true
+  },
   getToken: () => {
     try {
       return sessionStorage.getItem(TOKEN_KEY)

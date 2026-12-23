@@ -29,7 +29,8 @@ class MavenWrapperProtectionTest {
                 "!\"https\".equalsIgnoreCase( asking.getProtocol() )",
                 "!origin.getHost().equalsIgnoreCase( asking.getHost() ) || port( origin ) != port( asking )",
                 // the installed Maven appears in one step, never half copied
-                "stagingDir=\"$MAVEN_HOME.partial.$$\"",
+                "stagingDir=\"$(mktemp -d \"$MAVEN_HOME.partial.XXXXXX\")\"",
+                "rm -rf -- \"${MAVEN_HOME:?}/${stagingName:?}\"",
                 // the checksum is for the .zip file, so unzip is required
                 "die \"unzip is needed to verify and install Maven");
     }

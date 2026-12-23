@@ -8,10 +8,11 @@ const EMPTY = { currentPassword: '', newPassword: '', confirmPassword: '' }
 const NO_ERROR = { message: '', fieldErrors: {} }
 
 export function ChangePasswordModal({ onChanged, onClose }) {
-  const { changePassword } = useAuth()
+  const { changePassword, logout } = useAuth()
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState(NO_ERROR)
   const [saving, setSaving] = useState(false)
+  const [passwordOutcomeUnknown, setPasswordOutcomeUnknown] = useState(false)
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -26,6 +27,7 @@ export function ChangePasswordModal({ onChanged, onClose }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
+    setPasswordOutcomeUnknown(false)
     // only the browser knows about "confirm": it protects against a typing mistake
     if (form.newPassword !== form.confirmPassword) {
       setError({ message: '', fieldErrors: { confirmPassword: 'Passwords do not match' } })
@@ -36,9 +38,13 @@ export function ChangePasswordModal({ onChanged, onClose }) {
     try {
       if (await changePassword(form.currentPassword, form.newPassword)) {
         onChanged() // the parent closes the popup
+      } else {
+        setError({ message: 'Your session changed before the password update completed. Please sign in again.', fieldErrors: {} })
+        setSaving(false)
       }
     } catch (err) {
       setError(parseApiError(err))
+      setPasswordOutcomeUnknown(Boolean(err.passwordOutcomeUnknown))
       setSaving(false)
     }
   }
@@ -47,6 +53,7 @@ export function ChangePasswordModal({ onChanged, onClose }) {
     <Modal title="Change password" onClose={onClose} busy={saving}>
       <form onSubmit={handleSubmit} noValidate>
         {error.message && <p className="alert" role="alert">{error.message}</p>}
+        {passwordOutcomeUnknown && <button type="button" className="btn" onClick={logout}>Sign in again</button>}
         <FormField label="Current password" name="currentPassword" type="password"
           value={form.currentPassword} onChange={handleChange}
           error={error.fieldErrors.currentPassword} autoComplete="current-password" />

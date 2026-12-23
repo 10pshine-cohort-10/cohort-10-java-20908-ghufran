@@ -8,7 +8,7 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { useToast } from '../toast/useToast'
 
 export function ProfilePage() {
-  const { logout } = useAuth()
+  const { logout, isChangingPassword , user } = useAuth()
   const showToast = useToast()
   const [profile, setProfile] = useState(null)
   const [loadError, setLoadError] = useState('')
@@ -19,7 +19,10 @@ export function ProfilePage() {
     let ignore = false
     usersApi.me()
       .then((result) => {
-        if (!ignore) setProfile(result)
+        if (!ignore){
+          setProfile(result)
+          setLoadError('')
+        }
       })
       .catch((err) => {
         if (!ignore) setLoadError(parseApiError(err).message)
@@ -27,18 +30,22 @@ export function ProfilePage() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [user])
 
   function handlePasswordChanged() {
     setShowPasswordModal(false)
     showToast('Your password has been changed.')
   }
 
+  const statusMessage = loadError ? '' : profile ? 'Profile loaded.' : 'Loading profile...'
+
   return (
     <div className="page">
       <h1>My profile</h1>
       {loadError && <p className="alert" role="alert">{loadError}</p>}
-      {!profile && !loadError && <p>Loading profile...</p>}
+      <p role="status" aria-live="polite" className={profile || loadError ? 'sr-only' : undefined}>
+        {statusMessage}
+      </p>
 
       {profile && (
         <>
@@ -61,7 +68,8 @@ export function ProfilePage() {
       )}
 
       <div className="profile-actions">
-        <button type="button" className="btn btn-primary" onClick={() => setShowPasswordModal(true)}>
+        <button type="button" className="btn btn-primary" disabled={!profile || isChangingPassword}
+          onClick={() => setShowPasswordModal(true)}>
           Change password
         </button>
         <button type="button" className="btn btn-danger" onClick={logout}>Logout</button>

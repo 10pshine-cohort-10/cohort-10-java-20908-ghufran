@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { contactsApi } from '../api/contacts'
 import { parseApiError } from '../api/errors'
+import { session } from '../auth/session'
 import { ContactDetail } from '../components/ContactDetail'
 import { ContactFormModal } from '../components/ContactFormModal'
 import { ContactList } from '../components/ContactList'
@@ -21,19 +22,20 @@ export function ContactsPage() {
   const showToast = useToast()
   const [searchText, setSearchText] = useState('')
   const search = useDebounce(searchText.trim())
-  // the page number belongs to one search: a new search starts on the first page, in the same step
-  const [paging, setPaging] = useState({ search: '', page: 0 })
+  // the page number and generation belong to one search: a new search starts on page 0 with a new generation
+  const [paging, setPaging] = useState({ search: '', page: 0, gen: 0 })
   if (paging.search !== search) {
-    setPaging({ search, page: 0 })
+    setPaging((p) => ({ search, page: 0, gen: p.gen + 1 }))
   }
   const page = paging.search === search ? paging.page : 0
+  const searchGen = paging.search === search ? paging.gen : paging.gen + 1
   const [data, setData] = useState(null) // null = not loaded yet
   const [loadError, setLoadError] = useState('')
   const [reloadCount, setReloadCount] = useState(0) // changing it re-runs the effect below
   const [selected, setSelected] = useState(null) // the contact shown on the right
   const [modal, setModal] = useState(null) // null | 'create' | 'edit' | 'delete' | 'import'
 
-  // Runs after the first render and again whenever search, page or reloadCount changes.
+  // Runs after the first render and again whenever search, page, searchGen or reloadCount changes.
   useEffect(() => {
     let ignore = false // protects against an OLD, slower response overwriting a newer one
 
@@ -43,10 +45,10 @@ export function ContactsPage() {
         if (ignore) return
         // e.g. we deleted the last contact on the last page: step back one page
         if (result.content.length === 0 && page > 0) {
-          setPaging({ search, page: page - 1 })
+          setPaging({ search, page: page - 1, gen: searchGen })
           return
         }
-        setData({ ...result, search }) // remember which search these results answer
+        setData({ ...result, search, gen: searchGen }) // remember which search & generation these results answer
         setLoadError('')
       })
       .catch((err) => {
@@ -56,15 +58,19 @@ export function ContactsPage() {
     return () => {
       ignore = true
     }
-  }, [search, page, reloadCount])
+  }, [search, page, searchGen, reloadCount])
 
-  const shown = data?.search === search ? data : null // old results of another search are not shown
   const typing = searchText.trim() !== search // the new search has not started yet
+  const shown = !typing && data?.search === search && data?.gen === searchGen ? data : null
 
-  const reload = () => setReloadCount((n) => n + 1)
+  const reload = () => {
+    setData(null)
+    setLoadError('')
+    setReloadCount((n) => n + 1)
+  }
   const closeModal = () => setModal(null)
 
-  // after a successful change: close the popup, show the contact, fetch the list again
+  // after a successful change: close the popup, show the contact, invalidate stale rows and fetch again
   async function handleSave(values) {
     const editing = modal === 'edit'
     const saved = editing
@@ -85,10 +91,15 @@ export function ContactsPage() {
   }
 
   async function handleExport() {
+    const tokenBefore = session.getToken()
+    const genBefore = session.getGeneration()
     try {
-      downloadFile(await contactsApi.exportCsv(), 'contacts.csv')
+      const csv = await contactsApi.exportCsv()
+      if (session.getToken() !== tokenBefore || session.getGeneration() !== genBefore) return
+      downloadFile(csv, 'contacts.csv')
       showToast('Contacts exported')
     } catch (err) {
+      if (session.getToken() !== tokenBefore || session.getGeneration() !== genBefore) return
       showToast(parseApiError(err).message)
     }
   }
@@ -137,7 +148,7 @@ export function ContactsPage() {
 
         {shown && !typing && (
           <Pagination page={shown.page} totalPages={shown.totalPages}
-            onPageChange={(next) => setPaging({ search, page: next })} />
+            onPageChange={(next) => setPaging({ search, page: next, gen: searchGen })} />
         )}
       </section>
 

@@ -122,18 +122,20 @@ export function ContactFormModal({ contact, onSave, onClose }) {
     <Modal title={contact ? 'Update contact' : 'Create contact'} onClose={onClose} busy={saving}>
       <form onSubmit={handleSubmit} noValidate>
         {error.message && <p className="alert" role="alert">{error.message}</p>}
-        <FormField label="First name" name="firstName" value={form.firstName}
-          onChange={handleChange} error={error.fieldErrors.firstName} />
-        <FormField label="Last name" name="lastName" value={form.lastName}
-          onChange={handleChange} error={error.fieldErrors.lastName} />
-        <FormField label="Title (optional)" name="title" value={form.title}
-          onChange={handleChange} error={error.fieldErrors.title} />
-        <RowList title="Phone" field="phones" type="tel" errorName="phone" rows={form.phones}
-          errors={error.fieldErrors} onChange={changeRow('phones')} onAdd={addRow('phones')}
-          onRemove={removeRow('phones')} />
-        <RowList title="Email" field="emails" type="email" errorName="email" rows={form.emails}
-          errors={error.fieldErrors} onChange={changeRow('emails')} onAdd={addRow('emails')}
-          onRemove={removeRow('emails')} />
+        <fieldset disabled={saving} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+          <FormField label="First name" name="firstName" value={form.firstName}
+            onChange={handleChange} error={error.fieldErrors.firstName} />
+          <FormField label="Last name" name="lastName" value={form.lastName}
+            onChange={handleChange} error={error.fieldErrors.lastName} />
+          <FormField label="Title (optional)" name="title" value={form.title}
+            onChange={handleChange} error={error.fieldErrors.title} />
+          <RowList title="Phone" field="phones" type="tel" errorName="phone" rows={form.phones}
+            errors={error.fieldErrors} onChange={changeRow('phones')} onAdd={addRow('phones')}
+            onRemove={removeRow('phones')} />
+          <RowList title="Email" field="emails" type="email" errorName="email" rows={form.emails}
+            errors={error.fieldErrors} onChange={changeRow('emails')} onAdd={addRow('emails')}
+            onRemove={removeRow('emails')} />
+        </fieldset>
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose} disabled={saving}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={saving}>

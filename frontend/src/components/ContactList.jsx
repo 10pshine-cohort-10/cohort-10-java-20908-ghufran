@@ -4,7 +4,7 @@ import { Avatar } from './Avatar'
 function groupByLetter(contacts) {
   const groups = new Map()
   for (const contact of contacts) {
-    const first = contact.firstName.charAt(0).toUpperCase()
+    const first = (Array.from(contact.firstName)[0] ?? '').toUpperCase()
     const letter = /\p{L}/u.test(first) ? first : '#' // numbers and symbols go under #
     if (!groups.has(letter)) {
       groups.set(letter, [])

@@ -23,6 +23,7 @@ export function TrashPage() {
   const [loadError, setLoadError] = useState('')
   const [message, setMessage] = useState('') // why a restore failed
   const [reloadCount, setReloadCount] = useState(0)
+  const [pendingIds, setPendingIds] = useState(() => new Set())
 
   useEffect(() => {
     let ignore = false
@@ -41,12 +42,21 @@ export function TrashPage() {
   }, [reloadCount])
 
   async function handleRestore(id) {
+    if (pendingIds.has(id)) return
+    setPendingIds((prev) => new Set(prev).add(id))
     setMessage('')
     try {
       await contactsApi.restore(id)
+      setContacts((prev) => (prev ? prev.filter((c) => c.id !== id) : prev))
       showToast('Contact restored')
     } catch (err) {
       setMessage(parseApiError(err).message)
+    } finally {
+      setPendingIds((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
     }
     setReloadCount((n) => n + 1)
   }
@@ -76,8 +86,9 @@ export function TrashPage() {
                 <strong>{c.firstName} {c.lastName}</strong>
                 <span className="contact-sub">{daysLeft(c.deletedAt, now)} day(s) left to restore</span>
               </span>
-              <button type="button" className="btn btn-small" onClick={() => handleRestore(c.id)}>
-                Restore
+              <button type="button" className="btn btn-small" disabled={pendingIds.has(c.id)}
+                onClick={() => handleRestore(c.id)}>
+                {pendingIds.has(c.id) ? 'Restoring...' : 'Restore'}
               </button>
             </li>
           ))}

@@ -2,6 +2,8 @@ package com.contactapp.contactmanager.dto;
 
 import com.contactapp.contactmanager.entity.Contact;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -15,18 +17,21 @@ public record ContactResponse(
         String lastName,
         String title,
         LocalDateTime createdAt,
-        LocalDateTime deletedAt,
+        OffsetDateTime deletedAt,
         List<EmailDto> emails,
         List<PhoneDto> phones) {
 
     public static ContactResponse from(Contact c) {
+        OffsetDateTime deletedAt = c.getDeletedAt() == null
+                ? null
+                : c.getDeletedAt().atZone(ZoneId.systemDefault()).toOffsetDateTime();
         return new ContactResponse(
                 c.getId(),
                 c.getFirstName(),
                 c.getLastName(),
                 c.getTitle(),
                 c.getCreatedAt(),
-                c.getDeletedAt(),
+                deletedAt,
                 c.getEmails().stream().map(EmailDto::from).toList(),
                 c.getPhones().stream().map(PhoneDto::from).toList());
     }

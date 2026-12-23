@@ -6,6 +6,7 @@ import { ThemeToggle } from './ThemeToggle'
 
 const LINKS = [
   { to: '/contacts', label: 'Contacts', icon: 'contacts' },
+  { to: '/trash', label: 'Trash', icon: 'trash' },
   { to: '/profile', label: 'Profile', icon: 'profile' },
 ]
 

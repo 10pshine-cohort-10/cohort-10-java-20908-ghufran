@@ -5,6 +5,7 @@ import com.contactapp.contactmanager.service.ContactService;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.zone.ZoneOffsetTransition;
 import java.util.List;
 
 /**
@@ -30,8 +31,7 @@ public record ContactResponse(
                 : c.getDeletedAt().atZone(zone).toOffsetDateTime();
         OffsetDateTime restoreDeadline = c.getDeletedAt() == null
                 ? null
-                : c.getDeletedAt().plusDays(ContactService.TRASH_RETENTION_DAYS)
-                        .atZone(zone).toOffsetDateTime();
+                : deadlineToOffsetDateTime(c.getDeletedAt().plusDays(ContactService.TRASH_RETENTION_DAYS), zone);
         return new ContactResponse(
                 c.getId(),
                 c.getFirstName(),
@@ -42,5 +42,15 @@ public record ContactResponse(
                 restoreDeadline,
                 c.getEmails().stream().map(EmailDto::from).toList(),
                 c.getPhones().stream().map(PhoneDto::from).toList());
+    }
+
+    // If the local deadline falls inside a spring-forward DST gap, the JVM clock jumps past it at the
+    // transition instant itself; using atZone(zone) directly would shift it forward and overstate time left.
+    private static OffsetDateTime deadlineToOffsetDateTime(LocalDateTime deadline, ZoneId zone) {
+        ZoneOffsetTransition transition = zone.getRules().getTransition(deadline);
+        if (transition != null && transition.isGap()) {
+            return transition.getInstant().atZone(zone).toOffsetDateTime();
+        }
+        return deadline.atZone(zone).toOffsetDateTime();
     }
 }

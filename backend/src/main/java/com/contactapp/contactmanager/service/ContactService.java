@@ -31,7 +31,7 @@ public class ContactService {
     private static final Logger log = LoggerFactory.getLogger(ContactService.class);
 
     /** A deleted contact can be recovered for this many days, then it is removed for good. */
-    static final long TRASH_RETENTION_DAYS = 30;
+    public static final long TRASH_RETENTION_DAYS = 30;
 
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;

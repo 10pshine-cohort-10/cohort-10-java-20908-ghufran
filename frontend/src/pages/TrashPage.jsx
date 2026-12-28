@@ -9,11 +9,12 @@ import { useToast } from '../toast/useToast'
 const KEEP_DAYS = 30
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function daysLeft(deletedAt, now) {
-  const gone = (now - new Date(deletedAt).getTime()) / DAY_MS
+function daysLeft(restoreDeadline, now) {
+  if (!restoreDeadline) return 0
+  const remaining = (new Date(restoreDeadline).getTime() - now) / DAY_MS
   // Kept between 0 and 30: MySQL rounds the time to whole seconds, so "deleted at" can be a fraction
   // of a second in the future, which would otherwise show 31 days.
-  return Math.min(KEEP_DAYS, Math.max(0, Math.ceil(KEEP_DAYS - gone)))
+  return Math.min(KEEP_DAYS, Math.max(0, Math.ceil(remaining)))
 }
 
 export function TrashPage() {
@@ -84,7 +85,7 @@ export function TrashPage() {
               <Avatar firstName={c.firstName} lastName={c.lastName} />
               <span className="contact-info">
                 <strong>{c.firstName} {c.lastName}</strong>
-                <span className="contact-sub">{daysLeft(c.deletedAt, now)} day(s) left to restore</span>
+                <span className="contact-sub">{daysLeft(c.restoreDeadline, now)} day(s) left to restore</span>
               </span>
               <button type="button" className="btn btn-small" disabled={pendingIds.has(c.id)}
                 onClick={() => handleRestore(c.id)}>

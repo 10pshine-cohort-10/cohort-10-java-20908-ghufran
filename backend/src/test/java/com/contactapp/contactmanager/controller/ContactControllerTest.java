@@ -66,7 +66,7 @@ class ContactControllerTest {
     }
 
     private static ContactResponse response() {
-        return new ContactResponse(1L, "Ali", "Khan", null, LocalDateTime.now(), null, List.of(), List.of());
+        return new ContactResponse(1L, "Ali", "Khan", null, LocalDateTime.now(), null, null, List.of(), List.of());
     }
 
     @Test
